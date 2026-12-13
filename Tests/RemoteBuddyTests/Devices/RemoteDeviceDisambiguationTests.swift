@@ -465,4 +465,34 @@ struct RemoteDeviceDisambiguationTests {
             #expect(en != zh)
         }
     }
+
+    @Test func defaultMappingSelectionRemainsStableAcrossHardwareIDsAndCustomAliases() throws {
+        let defaults = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let idA = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let idB = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+
+        let sortedIDs = [idA, idB].sorted { $0.uuidString.lowercased() < $1.uuidString.lowercased() }
+        let expectedDefaultID = try #require(sortedIDs.first)
+        let otherID = try #require(sortedIDs.last)
+
+        // Assign a higher short ID to the expected default and a lower one to the other device.
+        _ = settings.updateRemoteProfileHardwareShortID(expectedDefaultID, shortID: "FFFF")
+        _ = settings.updateRemoteProfileHardwareShortID(otherID, shortID: "AAAA")
+
+        let model = BridgeAppModel(settings: settings, initialAudioDevices: [])
+        model.connectedRemoteProfileIDs = [idA, idB]
+
+        settings.selectedRemoteProfileID = nil
+        model.selectDefaultMappingRemoteIfAvailable()
+        #expect(settings.selectedRemoteProfileID == expectedDefaultID)
+
+        // Assigning alphabetically reversed aliases must not alter the default selection.
+        #expect(settings.updateRemoteProfileCustomName(expectedDefaultID, name: "Zebra"))
+        #expect(settings.updateRemoteProfileCustomName(otherID, name: "Alpha"))
+        model.connectedRemoteProfileIDs = [idA, idB]
+        settings.selectedRemoteProfileID = nil
+        model.selectDefaultMappingRemoteIfAvailable()
+        #expect(settings.selectedRemoteProfileID == expectedDefaultID)
+    }
 }

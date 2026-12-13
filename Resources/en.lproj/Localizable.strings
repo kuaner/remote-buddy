@@ -1397,6 +1397,6 @@
 "remote.alias.edit_for_device" = "Edit alias for %1$@";
 "remote.alias.sheet.title" = "Edit Remote Alias";
 "remote.alias.sheet.detail" = "Give this remote a custom name to tell devices apart. Leave blank to restore the default name (%1$@).";
-"remote.alias.sheet.placeholder" = "Enter an alias, e.g. Study or Living Room";
+"remote.alias.sheet.placeholder" = "Enter an alias, e.g. Home or Office";
 "remote.alias.sheet.restore_default" = "Restore Default";
 "remote.alias.sheet.too_long" = "Alias can be at most %1$@ characters.";

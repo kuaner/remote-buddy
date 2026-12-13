@@ -1399,6 +1399,6 @@
 "remote.alias.edit_for_device" = "编辑“%1$@”的别名";
 "remote.alias.sheet.title" = "编辑遥控器别名";
 "remote.alias.sheet.detail" = "为遥控器设置自定义名称，便于区分多个设备。留空将恢复为默认名称（%1$@）。";
-"remote.alias.sheet.placeholder" = "输入别名，例如“书房”或“客厅”";
+"remote.alias.sheet.placeholder" = "输入别名，例如“家里”或“公司”";
 "remote.alias.sheet.restore_default" = "恢复默认";
 "remote.alias.sheet.too_long" = "别名最多支持 %1$@ 个字符。";
