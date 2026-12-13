@@ -84,7 +84,6 @@ struct RemoteDescriptor: Sendable {
     let voicePromptHoldKey: String?
     let voicePromptTapKey: String?
     let usageGuide: (@Sendable (RemoteDeviceProfile, VoiceAutoStopDuration) -> ConnectionDeviceUsageGuide?)?
-    let factoryNameMatcher: @Sendable (String) -> Bool
     let protocolFamily: RemoteProtocolFamily?
     let standardHIDIdentity: RemoteHIDIdentity?
     let requiresPowerKeySuppressionForHIDMonitoring: Bool
@@ -132,8 +131,7 @@ struct RemoteDescriptor: Sendable {
         supportsSmartToggleVoiceButton: Bool = false,
         supportsBluetoothLogKeyRecovery: Bool = false,
         allowsHIDIdentityFallbackWithoutNameMatch: Bool = false,
-        showsManualCompatibleHIDPicker: Bool = false,
-        factoryNameMatcher: @escaping @Sendable (String) -> Bool
+        showsManualCompatibleHIDPicker: Bool = false
     ) {
         self.model = model
         self.setupDevice = setupDevice
@@ -172,6 +170,5 @@ struct RemoteDescriptor: Sendable {
         self.supportsBluetoothLogKeyRecovery = supportsBluetoothLogKeyRecovery
         self.allowsHIDIdentityFallbackWithoutNameMatch = allowsHIDIdentityFallbackWithoutNameMatch
         self.showsManualCompatibleHIDPicker = showsManualCompatibleHIDPicker
-        self.factoryNameMatcher = factoryNameMatcher
     }
 }

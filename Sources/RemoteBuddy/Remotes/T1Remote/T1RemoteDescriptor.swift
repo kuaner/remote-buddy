@@ -89,7 +89,6 @@ enum T1RemoteDescriptor {
         requiresPowerKeySuppressionForHIDMonitoring: true,
         allowsHIDSeizure: false,
         hasHardwareVoiceKey: false,
-        showsManualCompatibleHIDPicker: true,
-        factoryNameMatcher: { T1RemoteProtocol.isCandidateName($0) }
+        showsManualCompatibleHIDPicker: true
     )
 }

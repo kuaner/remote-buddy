@@ -448,14 +448,12 @@ struct RemoteDeviceDisambiguationTests {
         let keys = [
             "remote.alias.field.title",
             "remote.alias.edit",
-            "remote.alias.edit_action",
             "remote.alias.edit_for_device",
             "remote.alias.sheet.title",
             "remote.alias.sheet.detail",
             "remote.alias.sheet.placeholder",
             "remote.alias.sheet.restore_default",
             "remote.alias.sheet.too_long",
-            "remote.alias.default_badge",
         ]
         for key in keys {
             localization.select(.english)

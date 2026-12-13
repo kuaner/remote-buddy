@@ -87,9 +87,6 @@ enum ChromecastG9N9NDescriptor {
         hasHardwareVoiceKey: false,
         supportsSmartToggleVoiceButton: true,
         supportsBluetoothLogKeyRecovery: true,
-        allowsHIDIdentityFallbackWithoutNameMatch: true,
-        factoryNameMatcher: { name in
-            ["chromecast 遥控器", "chromecast remote"].contains(name.lowercased())
-        }
+        allowsHIDIdentityFallbackWithoutNameMatch: true
     )
 }

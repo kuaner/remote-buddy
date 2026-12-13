@@ -34,29 +34,6 @@ enum RemoteDeviceNamePolicy {
         )
     }
 
-    static func displayName(
-        for profile: RemoteDeviceProfile,
-        among profiles: [RemoteDeviceProfile],
-        defaultName: String
-    ) -> String {
-        let customName = normalizedName(profile.customName)
-        let base: String
-        let peers: [RemoteDeviceProfile]
-        if customName.isEmpty {
-            base = defaultName
-            // 保留原型号编号：已改名的历史档案仍占据其保存顺序中的位置。
-            peers = profiles.filter { $0.model == profile.model }
-        } else {
-            base = customName
-            // 同名分组跨型号且包含离线档案；Swift 字符串比较区分大小写。
-            peers = profiles.filter { normalizedName($0.customName) == customName }
-        }
-        guard peers.count > 1,
-              let index = peers.firstIndex(where: { $0.id == profile.id })
-        else { return base }
-        return "\(base) \(index + 1)"
-    }
-
     static func normalizedShortIdentifier(_ raw: String?) -> String? {
         guard let raw else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -212,9 +189,5 @@ enum RemoteDeviceNamePolicy {
             .components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
             .joined(separator: " ")
-    }
-
-    static func isFactoryName(_ name: String, model: RemoteModel) -> Bool {
-        RemoteCatalog.descriptor(for: model).factoryNameMatcher(name)
     }
 }

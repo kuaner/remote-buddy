@@ -90,10 +90,6 @@ extension OnboardingView {
                 compact: true
             )
 
-            if selectedControlConnected, let profile = settings.selectedRemoteProfile {
-                remoteAliasCard(for: profile)
-            }
-
             statusCard(
                 icon: remoteInputDiagnostic.shouldShowVoiceButtonCorrection
                     ? "exclamationmark.triangle.fill"
@@ -382,58 +378,6 @@ extension OnboardingView {
             among: settings.remoteDeviceProfiles,
             baseModelName: localization.text(profile.displayNameFallbackKey)
         )
-    }
-
-    private func remoteAliasCard(for profile: RemoteDeviceProfile) -> some View {
-        let displayName = onboardingRemoteDisplayName(for: profile)
-        let defaultName = onboardingRemoteDefaultName(for: profile)
-        let hasAlias = RemoteDeviceNamePolicy.normalizedAlias(profile.customName) != nil
-        return HStack(spacing: 10) {
-            Image(systemName: "tag.fill")
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 32, height: 32)
-                .background(Color.accentColor.opacity(0.10), in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(localization.text("remote.alias.field.title"))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 6) {
-                    Text(displayName)
-                        .font(.system(size: 14, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if !hasAlias {
-                        Text(localization.text("remote.alias.default_badge"))
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.primary.opacity(0.06), in: Capsule())
-                    } else if displayName != defaultName {
-                        Text(defaultName)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                }
-            }
-            Spacer(minLength: 8)
-            onboardingActionButton(id: "remote-alias.edit") {
-                aliasEditingProfile = profile
-            } label: {
-                Label(localization.text("remote.alias.edit_action"), systemImage: "pencil")
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .help(localization.text("remote.alias.edit"))
-            .accessibilityIdentifier("onboarding.remote-alias.edit")
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var openBluetoothSettingsButton: some View {

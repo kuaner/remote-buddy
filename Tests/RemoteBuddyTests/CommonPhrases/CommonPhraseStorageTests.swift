@@ -328,7 +328,6 @@ struct CommonPhraseStorageTests {
         #expect(gy3leMappings.parsedButtonBindings[.input] == nil)
         #expect(gy3leMappings.parsedApplicationButtonProfiles.keys.sorted()
             == [GoogleRemoteShared.defaultChromeBundleID, GoogleRemoteShared.defaultSafariBundleID].sorted())
-        #expect(RemoteDeviceNamePolicy.isFactoryName("Google TV Remote", model: .googleStreamerVoiceRemote))
     }
 
     @Test func allPhraseButtonLocalizationKeysResolveInBothLanguages() throws {

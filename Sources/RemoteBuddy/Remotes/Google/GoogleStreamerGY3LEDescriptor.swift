@@ -88,9 +88,6 @@ enum GoogleStreamerGY3LEDescriptor {
         hasHardwareVoiceKey: false,
         supportsSmartToggleVoiceButton: true,
         supportsBluetoothLogKeyRecovery: true,
-        allowsHIDIdentityFallbackWithoutNameMatch: true,
-        factoryNameMatcher: { name in
-            ["google tv remote", "google tv streamer voice remote", "google tv 遥控器"].contains(name.lowercased())
-        }
+        allowsHIDIdentityFallbackWithoutNameMatch: true
     )
 }

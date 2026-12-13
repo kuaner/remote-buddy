@@ -71,15 +71,6 @@ enum XiaomiRemoteDescriptor {
         ]
     )
 
-    @Sendable
-    static func isFactoryName(_ name: String) -> Bool {
-        let lowercased = name.lowercased()
-        return XiaomiVoiceRemoteNameMatcher.matches(name) || [
-            "小米蓝牙遥控器 2",
-            "小米蓝牙遥控器 2 pro",
-        ].contains(lowercased)
-    }
-
     // rc001 与 rc003 外观几乎一致，用户确认共用同一份真机素材（2026-09-19）——
     // 共用是显式声明，不是默认行为。
     static let rc001 = RemoteDescriptor(
@@ -108,8 +99,7 @@ enum XiaomiRemoteDescriptor {
         requiresPowerKeySuppressionForHIDMonitoring: true,
         allowsHIDSeizure: true,
         hasHardwareVoiceKey: true,
-        showsManualCompatibleHIDPicker: true,
-        factoryNameMatcher: isFactoryName
+        showsManualCompatibleHIDPicker: true
     )
 
     static let rc003 = RemoteDescriptor(
@@ -138,7 +128,6 @@ enum XiaomiRemoteDescriptor {
         requiresPowerKeySuppressionForHIDMonitoring: true,
         allowsHIDSeizure: true,
         hasHardwareVoiceKey: true,
-        showsManualCompatibleHIDPicker: true,
-        factoryNameMatcher: isFactoryName
+        showsManualCompatibleHIDPicker: true
     )
 }

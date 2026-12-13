@@ -27,13 +27,7 @@ enum SiriRemoteDescriptor {
         batteryVisibility: .whenLevelKnownOrCharging,
         onboardingTestButtons: onboardingTestButtons,
         pairingGuide: pairingGuide,
-        controlsDetailKey: "onboarding.controls.siri.detail",
-        factoryNameMatcher: { name in
-            let lowercased = name.lowercased()
-            let commonNames = ["siri remote", "apple tv remote", "apple remote"]
-            let modelNames = ["苹果遥控器 type-c", "apple remote type-c"]
-            return commonNames.contains(lowercased) || modelNames.contains(lowercased)
-        }
+        controlsDetailKey: "onboarding.controls.siri.detail"
     )
 
     static let a2540 = RemoteDescriptor(
@@ -50,12 +44,6 @@ enum SiriRemoteDescriptor {
         batteryVisibility: .whenLevelKnownOrCharging,
         onboardingTestButtons: onboardingTestButtons,
         pairingGuide: pairingGuide,
-        controlsDetailKey: "onboarding.controls.siri.detail",
-        factoryNameMatcher: { name in
-            let lowercased = name.lowercased()
-            let commonNames = ["siri remote", "apple tv remote", "apple remote"]
-            let modelNames = ["苹果遥控器 lightning", "apple remote lightning"]
-            return commonNames.contains(lowercased) || modelNames.contains(lowercased)
-        }
+        controlsDetailKey: "onboarding.controls.siri.detail"
     )
 }
