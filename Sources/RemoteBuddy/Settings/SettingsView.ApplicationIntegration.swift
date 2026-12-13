@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension SettingsView {
     var applicationIntegrationPage: some View {
@@ -10,68 +12,576 @@ extension SettingsView {
                 linkAccessibilityIdentifier: "application-integration.faq-link"
             )
         } content: {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(localization.text("application_integration.introduction"))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(localization.text("application_integration.voice_key_note"))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !accessibilityGranted {
-                    GlassPanel {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label(localization.text("application_integration.permission.missing"),
-                                  systemImage: "exclamationmark.shield")
-                            Button(localization.text("application_integration.permission.open")) {
-                                model.openPrivacyPane("Privacy_Accessibility")
-                            }
+            ApplicationIntegrationsContentView(
+                model: model,
+                settings: settings,
+                accessibilityGranted: accessibilityGranted,
+                openAccessibilityPermission: { model.openPrivacyPane("Privacy_Accessibility") }
+            )
+        }
+    }
+}
+
+private enum CustomIntegrationNotice: Equatable {
+    case builtInAlreadySupported(String)
+    case ownAppNotAllowed
+    case alreadyAdded(String)
+    case bundleIdentifierMissing
+    case savedAccessibility(String)
+    case savedCoordinate(String)
+    case openFailed(String)
+    case timedOut(String)
+
+    var isWarning: Bool {
+        switch self {
+        case .savedAccessibility, .savedCoordinate:
+            return false
+        case .builtInAlreadySupported, .ownAppNotAllowed, .alreadyAdded,
+             .bundleIdentifierMissing, .openFailed, .timedOut:
+            return true
+        }
+    }
+}
+
+private enum CustomIntegrationTestResult: Equatable {
+    case testing
+    case focused
+    case preserved
+    case unavailable
+    case openFailed
+}
+
+private struct ApplicationIntegrationsContentView: View {
+    @ObservedObject var model: BridgeAppModel
+    @ObservedObject var settings: AppSettings
+    @ObservedObject private var captureCoordinator: CustomIntegrationCaptureCoordinator
+    @EnvironmentObject private var localization: LocalizationStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    let accessibilityGranted: Bool
+    let openAccessibilityPermission: () -> Void
+
+    @State private var notice: CustomIntegrationNotice?
+    @State private var testResults: [UUID: CustomIntegrationTestResult] = [:]
+    @State private var activeTestGenerations: [UUID: UInt64] = [:]
+    @State private var activeTestTasks: [UUID: Task<Void, Never>] = [:]
+    @State private var activeTestOperations: [UUID: ScheduledOperation] = [:]
+
+    private var mutedSuccessAccent: Color {
+        colorScheme == .dark
+            ? Color(red: 0.36, green: 0.76, blue: 0.50)
+            : Color(red: 0.14, green: 0.50, blue: 0.28)
+    }
+
+    private var mutedWarningAccent: Color {
+        colorScheme == .dark
+            ? Color(red: 0.92, green: 0.68, blue: 0.32)
+            : Color(red: 0.68, green: 0.43, blue: 0.08)
+    }
+
+    private var mutedErrorAccent: Color {
+        colorScheme == .dark
+            ? Color(red: 0.94, green: 0.44, blue: 0.44)
+            : Color(red: 0.72, green: 0.18, blue: 0.18)
+    }
+
+    init(
+        model: BridgeAppModel,
+        settings: AppSettings,
+        accessibilityGranted: Bool,
+        openAccessibilityPermission: @escaping () -> Void
+    ) {
+        self.model = model
+        self.settings = settings
+        self.captureCoordinator = model.customIntegrationCaptureCoordinator
+        self.accessibilityGranted = accessibilityGranted
+        self.openAccessibilityPermission = openAccessibilityPermission
+    }
+
+    private var allIntegrationsEnabled: Bool {
+        ApplicationIntegration.allCases.allSatisfy(settings.isApplicationIntegrationEnabled)
+            && settings.customApplicationIntegrations
+                .filter { $0.target != nil }
+                .allSatisfy(\.isEnabled)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(localization.text("application_integration.introduction"))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(localization.text("application_integration.voice_key_note"))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !accessibilityGranted {
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(localization.text("application_integration.permission.missing"),
+                              systemImage: "exclamationmark.shield")
+                        Button(localization.text("application_integration.permission.open")) {
+                            openAccessibilityPermission()
                         }
                     }
                 }
-                if let status = model.applicationIntegrationStatus {
-                    Text(localization.text(ApplicationIntegrationStatus.messageKey(status)))
-                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            if let status = model.applicationIntegrationStatus {
+                Text(localization.text(ApplicationIntegrationStatus.messageKey(status)))
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
+                Text(localization.text("application_integration.supported")).font(.headline)
+                Spacer()
+                Button {
+                    addCustomIntegrationApp()
+                } label: {
+                    Label(localization.text("application_integration.custom.add"), systemImage: "plus")
                 }
-                HStack(spacing: 12) {
-                    Text(localization.text("application_integration.supported")).font(.headline)
+                Button(localization.text("application_integration.enable_all")) {
+                    settings.setAllApplicationIntegrations(enabled: true)
+                }
+                .disabled(allIntegrationsEnabled)
+                Button(localization.text("application_integration.disable_all")) {
+                    settings.setAllApplicationIntegrations(enabled: false)
+                }
+                .disabled(!settings.hasAnyEnabledApplicationIntegration)
+            }
+
+            if let notice {
+                HStack(spacing: 6) {
+                    Image(systemName: notice.isWarning ? "info.circle.fill" : "checkmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(notice.isWarning ? mutedWarningAccent : mutedSuccessAccent)
+                    Text(noticeMessage(for: notice))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+            }
+
+            ForEach(
+                ApplicationIntegrationListEntry.sorted(
+                    builtIn: AppIntegrationCatalog.all,
+                    custom: settings.customApplicationIntegrations,
+                    using: localization
+                )
+            ) { entry in
+                switch entry {
+                case let .custom(integration):
+                    customIntegrationCard(integration)
+                case let .builtIn(definition):
+                    builtInIntegrationCard(definition)
+                }
+            }
+
+            Label(localization.text("application_integration.accessibility_help"), systemImage: "accessibility")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onChange(of: captureCoordinator.lastOutcome) { _, outcome in
+            guard let outcome else { return }
+            switch outcome {
+            case let .saved(id, _, kind):
+                let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
+                notice = kind == .accessibility ? .savedAccessibility(name) : .savedCoordinate(name)
+                testResults.removeValue(forKey: id)
+            case let .openFailed(id):
+                let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
+                notice = .openFailed(name)
+            case let .timedOut(id):
+                let name = settings.customApplicationIntegration(id: id)?.displayName ?? ""
+                notice = .timedOut(name)
+            case .cancelled:
+                break
+            }
+        }
+        .onDisappear {
+            cancelAllCustomIntegrationTests()
+        }
+    }
+
+    private func builtInIntegrationCard(_ definition: AppIntegrationDefinition) -> some View {
+        let application = definition.integration
+        return GlassPanel {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    let name = definition.displayName(using: localization)
+                    Text(name).font(.headline)
                     Spacer()
-                    Button(localization.text("application_integration.enable_all")) {
-                        settings.setAllApplicationIntegrations(enabled: true)
-                    }
-                    .disabled(ApplicationIntegration.allCases.allSatisfy(settings.isApplicationIntegrationEnabled))
-                    Button(localization.text("application_integration.disable_all")) {
-                        settings.setAllApplicationIntegrations(enabled: false)
-                    }
-                    .disabled(settings.enabledApplicationIntegrations.isEmpty)
+                    Toggle(name, isOn: Binding(
+                        get: { settings.isApplicationIntegrationEnabled(application) },
+                        set: { settings.setApplicationIntegration(application, enabled: $0) }
+                    ))
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .accessibilityLabel(name)
                 }
-                ForEach(AppIntegrationCatalog.sortedDefinitions(using: localization), id: \.id) { definition in
-                    let application = definition.integration
-                    GlassPanel {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                let name = definition.displayName(using: localization)
-                                Text(name).font(.headline)
-                                Spacer()
-                                Toggle(name, isOn: Binding(
-                                    get: { settings.isApplicationIntegrationEnabled(application) },
-                                    set: { settings.setApplicationIntegration(application, enabled: $0) }
-                                ))
-                                .toggleStyle(.switch)
-                                .labelsHidden()
-                                .accessibilityLabel(name)
-                            }
-                            Text(localization.text(definition.detailKey))
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                Label(localization.text("application_integration.accessibility_help"), systemImage: "accessibility")
-                    .font(.caption)
+                Text(localization.text(definition.detailKey))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func customIntegrationCard(_ integration: CustomApplicationIntegration) -> some View {
+        let isRecordingThis = captureCoordinator.activeIntegrationID == integration.id
+        let testResult = testResults[integration.id]
+
+        return GlassPanel {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(integration.displayName)
+                        .font(.headline)
+
+                    Text(localization.text("application_integration.custom.badge.custom"))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+
+                    targetKindBadge(integration.target)
+
+                    Spacer()
+
+                    Toggle(
+                        integration.displayName,
+                        isOn: Binding(
+                            get: { integration.isEnabled },
+                            set: { settings.setCustomApplicationIntegration(id: integration.id, enabled: $0) }
+                        )
+                    )
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .disabled(integration.target == nil)
+                    .accessibilityLabel(integration.displayName)
+                }
+
+                Text(targetDescription(for: integration.target))
+                    .font(.callout)
+                    .foregroundStyle(integration.target == nil ? mutedWarningAccent : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 8) {
+                    if let testResult {
+                        testResultBadge(testResult)
+                    }
+
+                    Spacer()
+
+                    Button(
+                        integration.target == nil
+                            ? localization.text("application_integration.custom.record")
+                            : localization.text("application_integration.custom.rerecord")
+                    ) {
+                        beginRecording(for: integration.id)
+                    }
+                    .compatibilityButtonStyle(integration.target == nil ? .prominent : .standard)
+                    .disabled(isRecordingThis)
+
+                    Button(localization.text("application_integration.custom.test")) {
+                        testCustomIntegrationFocus(integration)
+                    }
+                    .compatibilityButtonStyle(.standard)
+                    .disabled(integration.target == nil || testResult == .testing || isRecordingThis)
+
+                    Button(role: .destructive) {
+                        cancelCustomIntegrationTest(id: integration.id)
+                        if captureCoordinator.activeIntegrationID == integration.id {
+                            captureCoordinator.cancelCapture()
+                        }
+                        testResults.removeValue(forKey: integration.id)
+                        settings.removeCustomApplicationIntegration(id: integration.id)
+                    } label: {
+                        Text(localization.text("common.action.delete"))
+                    }
+                    .compatibilityButtonStyle(.standard)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func targetKindBadge(_ target: CustomIntegrationInputTarget?) -> some View {
+        let title: String
+        let foreground: Color
+        let background: Color
+        switch target {
+        case .accessibility:
+            title = localization.text("application_integration.custom.badge.ax")
+            foreground = .secondary
+            background = Color.primary.opacity(0.07)
+        case .windowCoordinate:
+            title = localization.text("application_integration.custom.badge.coordinate")
+            foreground = .secondary
+            background = Color.primary.opacity(0.07)
+        case nil:
+            title = localization.text("application_integration.custom.badge.unrecorded")
+            foreground = mutedWarningAccent
+            background = mutedWarningAccent.opacity(0.12)
+        }
+        return Text(title)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(background, in: Capsule())
+    }
+
+    @ViewBuilder
+    private func testResultBadge(_ result: CustomIntegrationTestResult) -> some View {
+        HStack(spacing: 5) {
+            switch result {
+            case .testing:
+                ProgressView()
+                    .controlSize(.mini)
+                Text(localization.text("application_integration.custom.test_running"))
+            case .focused:
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(mutedSuccessAccent)
+                Text(localization.text("application_integration.custom.test_focused"))
+            case .preserved:
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(mutedSuccessAccent)
+                Text(localization.text("application_integration.custom.test_preserved"))
+            case .unavailable:
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(mutedWarningAccent)
+                Text(localization.text("application_integration.custom.test_unavailable"))
+            case .openFailed:
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(mutedErrorAccent)
+                Text(localization.text("application_integration.custom.test_open_failed"))
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    private func targetDescription(for target: CustomIntegrationInputTarget?) -> String {
+        switch target {
+        case let .accessibility(ax):
+            if let summary = ax.summaryLabel {
+                return String(
+                    format: localization.text("application_integration.custom.detail.ax_named"),
+                    locale: localization.locale,
+                    ax.role,
+                    summary
+                )
+            }
+            return String(
+                format: localization.text("application_integration.custom.detail.ax_geometry"),
+                locale: localization.locale,
+                ax.role
+            )
+        case let .windowCoordinate(coord):
+            return String(
+                format: localization.text("application_integration.custom.detail.coordinate"),
+                locale: localization.locale,
+                Int((coord.horizontalRatio * 100).rounded()),
+                Int((coord.verticalRatio * 100).rounded())
+            )
+        case nil:
+            return localization.text("application_integration.custom.detail.unrecorded")
+        }
+    }
+
+    private func noticeMessage(for notice: CustomIntegrationNotice) -> String {
+        switch notice {
+        case let .builtInAlreadySupported(name):
+            return String(
+                format: localization.text("application_integration.custom.notice.built_in"),
+                locale: localization.locale,
+                name
+            )
+        case .ownAppNotAllowed:
+            return localization.text("application_integration.custom.notice.own_app")
+        case let .alreadyAdded(name):
+            return String(
+                format: localization.text("application_integration.custom.notice.duplicate"),
+                locale: localization.locale,
+                name
+            )
+        case .bundleIdentifierMissing:
+            return localization.text("application_integration.custom.notice.invalid_bundle")
+        case let .savedAccessibility(name):
+            return String(
+                format: localization.text("application_integration.custom.notice.saved_ax"),
+                locale: localization.locale,
+                name
+            )
+        case let .savedCoordinate(name):
+            return String(
+                format: localization.text("application_integration.custom.notice.saved_coordinate"),
+                locale: localization.locale,
+                name
+            )
+        case let .openFailed(name):
+            return String(
+                format: localization.text("application_integration.custom.notice.open_failed"),
+                locale: localization.locale,
+                name
+            )
+        case let .timedOut(name):
+            return String(
+                format: localization.text("application_integration.custom.notice.timed_out"),
+                locale: localization.locale,
+                name
+            )
+        }
+    }
+
+    private func addCustomIntegrationApp() {
+        let panel = NSOpenPanel()
+        panel.title = localization.text("application_integration.custom.picker.title")
+        panel.prompt = localization.text("common.action.choose")
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.resolvesAliases = true
+        guard panel.runModal() == .OK, let url = panel.url,
+              let bundle = Bundle(url: url),
+              let bundleID = bundle.bundleIdentifier,
+              !bundleID.isEmpty
+        else {
+            if panel.url != nil {
+                notice = .bundleIdentifierMissing
+            }
+            return
+        }
+
+        let displayName = (bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (bundle.object(forInfoDictionaryKey: "CFBundleName") as? String)
+            ?? url.deletingPathExtension().lastPathComponent
+
+        if bundleID == Bundle.main.bundleIdentifier {
+            notice = .ownAppNotAllowed
+            return
+        }
+        if let builtIn = AppIntegrationCatalog.definition(matching: bundleID),
+           settings.isApplicationIntegrationEnabled(builtIn.integration) {
+            notice = .builtInAlreadySupported(builtIn.displayName(using: localization))
+            return
+        }
+        if let existing = settings.customApplicationIntegration(matching: bundleID) {
+            notice = .alreadyAdded(existing.displayName)
+            return
+        }
+
+        let created = CustomApplicationIntegration(
+            displayName: displayName,
+            bundleIdentifier: bundleID,
+            applicationPath: url.path,
+            isEnabled: false,
+            target: nil
+        )
+        guard let createdID = settings.addCustomApplicationIntegration(created) else { return }
+        notice = nil
+        if accessibilityGranted && KeyboardInjector.isAccessibilityTrusted {
+            beginRecording(for: createdID)
+        }
+    }
+
+    private func beginRecording(for integrationID: UUID) {
+        guard accessibilityGranted && KeyboardInjector.isAccessibilityTrusted else {
+            openAccessibilityPermission()
+            return
+        }
+        notice = nil
+        captureCoordinator.startCapture(for: integrationID, localization: localization)
+    }
+
+    private func cancelCustomIntegrationTest(id: UUID) {
+        activeTestGenerations[id, default: 0] &+= 1
+        activeTestTasks.removeValue(forKey: id)?.cancel()
+        activeTestOperations.removeValue(forKey: id)?.cancel()
+    }
+
+    private func cancelAllCustomIntegrationTests() {
+        for id in Set(activeTestGenerations.keys)
+            .union(activeTestTasks.keys)
+            .union(activeTestOperations.keys) {
+            activeTestGenerations[id, default: 0] &+= 1
+        }
+        for task in activeTestTasks.values { task.cancel() }
+        activeTestTasks.removeAll()
+        for operation in activeTestOperations.values { operation.cancel() }
+        activeTestOperations.removeAll()
+    }
+
+    private func testCustomIntegrationFocus(_ integration: CustomApplicationIntegration) {
+        guard accessibilityGranted && KeyboardInjector.isAccessibilityTrusted else {
+            openAccessibilityPermission()
+            return
+        }
+        let integrationID = integration.id
+        cancelCustomIntegrationTest(id: integrationID)
+
+        let savedURL = URL(fileURLWithPath: integration.applicationPath)
+        let appURL: URL?
+        if Bundle(url: savedURL)?.bundleIdentifier == integration.bundleIdentifier {
+            appURL = savedURL
+        } else {
+            appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: integration.bundleIdentifier)
+        }
+        guard let appURL else {
+            testResults[integrationID] = .openFailed
+            return
+        }
+
+        let generation = activeTestGenerations[integrationID, default: 0]
+        testResults[integrationID] = .testing
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.createsNewApplicationInstance = false
+        NSWorkspace.shared.openApplication(at: appURL, configuration: configuration) { runningApp, error in
+            let pid = runningApp?.processIdentifier
+            let openFailed = (error != nil || pid == nil)
+            Task { @MainActor in
+                guard activeTestGenerations[integrationID] == generation,
+                      settings.customApplicationIntegration(id: integrationID) != nil
+                else { return }
+                guard !openFailed, let pid else {
+                    testResults[integrationID] = .openFailed
+                    return
+                }
+                let task = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard !Task.isCancelled,
+                          activeTestGenerations[integrationID] == generation,
+                          settings.customApplicationIntegration(id: integrationID) != nil
+                    else { return }
+                    let operation = KeyboardInjector.focusCustomIntegratedApplication(
+                        integration,
+                        processIdentifier: pid
+                    ) { result in
+                        guard activeTestGenerations[integrationID] == generation,
+                              settings.customApplicationIntegration(id: integrationID) != nil
+                        else { return }
+                        activeTestTasks.removeValue(forKey: integrationID)
+                        activeTestOperations.removeValue(forKey: integrationID)
+                        switch result {
+                        case .focused:
+                            testResults[integrationID] = .focused
+                        case .preserved:
+                            testResults[integrationID] = .preserved
+                        case .unavailable, .aborted:
+                            testResults[integrationID] = .unavailable
+                        }
+                    }
+                    activeTestOperations[integrationID] = operation
+                }
+                activeTestTasks[integrationID] = task
             }
         }
     }
