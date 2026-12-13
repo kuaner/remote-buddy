@@ -1354,3 +1354,13 @@
 "new_remote_probe.btle_log.prompt_detected" = "检测到有按键无响应：建议开启 BTLEServer 蓝牙日志模式以捕获被 macOS 丢弃的报文";
 "new_remote_probe.btle_log.detail" = "部分蓝牙遥控器的短报文会被 macOS 系统在到达应用前丢弃。开启下方开关并安装内置 .mobileconfig 描述文件后，可从 BTLEServer 日志中直接捕获被丢弃的按键原始报文（仅在检测期间临时读取，关闭向导即停止）。";
 "new_remote_probe.btle_log.toggle" = "启用 BTLEServer 蓝牙日志辅助捕获";
+"remote.alias.field.title" = "遥控器名称";
+"remote.alias.edit" = "编辑别名";
+"remote.alias.edit_action" = "编辑";
+"remote.alias.edit_for_device" = "编辑“%1$@”的别名";
+"remote.alias.sheet.title" = "编辑遥控器别名";
+"remote.alias.sheet.detail" = "为遥控器设置自定义名称，便于区分多个设备。留空将恢复为默认名称（%1$@）。";
+"remote.alias.sheet.placeholder" = "输入别名，例如“书房”或“客厅”";
+"remote.alias.sheet.restore_default" = "恢复默认";
+"remote.alias.sheet.too_long" = "别名最多支持 %1$@ 个字符。";
+"remote.alias.default_badge" = "自动生成";

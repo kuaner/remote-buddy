@@ -10,29 +10,35 @@ extension SettingsView {
         let connected = model.isRemoteConnected(profile.id)
         let batteryLevel = model.batteryLevel(for: profile.id)
         let powerState = model.powerState(for: profile.id)
+        let displayName = remoteDisplayName(profile)
         let modelName = remoteModelName(profile)
         let systemName = remoteSystemName(profile)
+        let hasAlias = RemoteDeviceNamePolicy.normalizedAlias(profile.customName) != nil
+        let subtitle = hasAlias ? modelName : systemName
+        let subtitleHelp = hasAlias ? "\(modelName) · \(systemName)" : systemName
         let showsBattery = RemoteBatteryPresentationPolicy.shouldShowBattery(
             model: profile.model,
             level: batteryLevel,
             powerState: powerState
         )
-        return HStack(alignment: .center, spacing: 10) {
+        return ZStack(alignment: .topTrailing) {
             Button {
                 model.selectRemoteProfile(profile.id)
             } label: {
                 VStack(alignment: .center, spacing: 5) {
-                    Text(modelName)
-                        .help(modelName)
+                    Text(displayName)
+                        .help(displayName)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .minimumScaleFactor(0.88)
-                    Text(systemName)
-                        .help(systemName)
+                        .padding(.horizontal, 24)
+                    Text(subtitle)
+                        .help(subtitleHelp)
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .truncationMode(.middle)
                     HStack(spacing: 7) {
                         remoteConnectionLabel(connected: connected)
                         if showsBattery {
@@ -46,8 +52,20 @@ extension SettingsView {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("\(modelName), \(systemName)"))
+            .accessibilityLabel(Text("\(displayName), \(subtitle)"))
             .accessibilityAddTraits(selected ? .isSelected : [])
+
+            RemoteAliasEditIconButton(
+                helpText: localization.text("remote.alias.edit"),
+                accessibilityLabel: LocalizedMessage(
+                    "remote.alias.edit_for_device",
+                    arguments: [displayName]
+                ).text(using: localization),
+                accessibilityIdentifier: "connection.remote-alias.edit.\(profile.id.uuidString)"
+            ) {
+                remoteAliasEditingProfile = profile
+            }
+            .offset(x: 2, y: -2)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
@@ -145,6 +163,14 @@ extension SettingsView {
 
     func remoteBaseModelName(_ profile: RemoteDeviceProfile) -> String {
         localization.text(profile.displayNameFallbackKey)
+    }
+
+    func remoteDisplayName(_ profile: RemoteDeviceProfile) -> String {
+        RemoteDeviceNamePolicy.preferredDisplayName(
+            for: profile,
+            among: settings.remoteDeviceProfiles,
+            baseModelName: remoteBaseModelName(profile)
+        )
     }
 
     func remoteModelName(_ profile: RemoteDeviceProfile) -> String {

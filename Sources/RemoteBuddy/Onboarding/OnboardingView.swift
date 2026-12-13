@@ -38,6 +38,7 @@ struct OnboardingView: View {
     @State var chromecastBluetoothLogCardExpanded = false
     @State var observedRemoteProfileID: UUID?
     @State var hidBindingProfile: RemoteDeviceProfile?
+    @State var aliasEditingProfile: RemoteDeviceProfile?
     @State var voiceSessionStarted = false
     @State var voiceSamplesReceived = false
     @State var voiceSessionEnded = false
@@ -128,6 +129,15 @@ struct OnboardingView: View {
         .sheet(item: $hidBindingProfile) { profile in
             RemoteHIDBindingPicker(model: model, profile: profile)
                 .environmentObject(localization)
+        }
+        .sheet(item: $aliasEditingProfile) { profile in
+            RemoteAliasEditorSheet(
+                profile: profile,
+                defaultName: onboardingRemoteDefaultName(for: profile)
+            ) { alias in
+                settings.updateRemoteProfileCustomName(profile.id, name: alias)
+            }
+            .environmentObject(localization)
         }
         .onAppear {
             refreshPermissionStates()

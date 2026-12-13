@@ -125,8 +125,7 @@ extension OnboardingView {
 
     var completionSummary: OnboardingCompletionSummary {
         let profile = settings.selectedRemoteProfile
-        let name = profile.flatMap { model.systemDeviceName(for: $0) }
-            ?? profile.map { localization.text($0.model.localizationKey) }
+        let name = profile.map { onboardingRemoteDisplayName(for: $0) }
             ?? settings.onboardingDevice.map { localization.text($0.titleKey) }
             ?? localization.text("onboarding.summary.remote_missing")
         let lastButtonEvent = settings.firstUseEvents.last { event in
@@ -156,7 +155,11 @@ extension OnboardingView {
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 12) {
                 if let name = summary.remoteName {
-                    completionSummaryLine("appletvremote.gen4", "onboarding.summary.remote", value: name)
+                    if let profile = settings.selectedRemoteProfile {
+                        completionRemoteSummaryLine(name: name, profile: profile)
+                    } else {
+                        completionSummaryLine("appletvremote.gen4", "onboarding.summary.remote", value: name)
+                    }
                 }
                 if summary.hidInputMode == .bluetoothLogRecovery {
                     let modeTitleKey = settings.selectedRemoteProfile?.model.isGoogleStreamerRemote == true
@@ -193,6 +196,28 @@ extension OnboardingView {
                 }
             }
         }
+    }
+
+    private func completionRemoteSummaryLine(name: String, profile: RemoteDeviceProfile) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "appletvremote.gen4").foregroundStyle(Color.accentColor).frame(width: 22)
+            Text(localization.text("onboarding.summary.remote")).foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            HStack(spacing: 4) {
+                Text(name).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                RemoteAliasEditIconButton(
+                    helpText: localization.text("remote.alias.edit"),
+                    accessibilityLabel: LocalizedMessage(
+                        "remote.alias.edit_for_device",
+                        arguments: [name]
+                    ).text(using: localization),
+                    accessibilityIdentifier: "onboarding.complete.remote-alias.edit"
+                ) {
+                    aliasEditingProfile = profile
+                }
+            }
+        }
+        .font(.system(size: 13))
     }
 
     private func completionSummaryLine(_ icon: String, _ titleKey: String, value: String) -> some View {

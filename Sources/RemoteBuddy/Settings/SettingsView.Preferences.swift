@@ -60,7 +60,7 @@ extension SettingsView {
             connectedIDs: model.connectedRemoteProfileIDs,
             integrationTool: settings.onboardingVoiceTool,
             integrationAvailability: integrationToolAvailability,
-            remoteName: remoteModelName
+            remoteName: remoteDisplayName
         )
     }
 

@@ -730,21 +730,28 @@ extension AppSettings {
         name: String?
     ) -> Bool {
         guard let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }),
-              let observed = RemoteDeviceNamePolicy.observedSystemName(from: name)
+              let observed = RemoteDeviceNamePolicy.observedSystemName(from: name),
+              remoteDeviceProfiles[index].lastObservedSystemName != observed
         else { return false }
-        var changed = false
-        if remoteDeviceProfiles[index].lastObservedSystemName != observed {
-            remoteDeviceProfiles[index].lastObservedSystemName = observed
-            changed = true
+        remoteDeviceProfiles[index].lastObservedSystemName = observed
+        return true
+    }
+
+    @discardableResult
+    func updateRemoteProfileCustomName(
+        _ profileID: UUID,
+        name: String?
+    ) -> Bool {
+        guard let index = remoteDeviceProfiles.firstIndex(where: { $0.id == profileID }) else {
+            return false
         }
-        if let customName = RemoteDeviceNamePolicy.customName(
-            from: observed,
-            model: remoteDeviceProfiles[index].model
-        ), remoteDeviceProfiles[index].customName != customName {
-            remoteDeviceProfiles[index].customName = customName
-            changed = true
-        }
-        return changed
+        let normalized = RemoteDeviceNamePolicy.normalizedAlias(name) ?? ""
+        guard remoteDeviceProfiles[index].customName != normalized else { return false }
+        remoteDeviceProfiles[index].customName = normalized
+        AppLogger.shared.write(
+            "SETTINGS REMOTE_ALIAS updated profile=\(profileID) has_alias=\(!normalized.isEmpty)"
+        )
+        return true
     }
 
     @discardableResult

@@ -35,6 +35,7 @@ struct SettingsView: View {
 
     @State var remoteRemovalProfile: RemoteDeviceProfile?
     @State var isRemoteRemovalPresented = false
+    @State var remoteAliasEditingProfile: RemoteDeviceProfile?
     @State var selectedSection: SettingsSection
     @State var selectedRemoteButton: RemoteButton = .ok
     @State var mappingEditingTarget: ShortcutEditingTarget?

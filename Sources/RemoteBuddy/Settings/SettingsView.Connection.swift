@@ -60,7 +60,16 @@ extension SettingsView {
                 remoteRemovalProfile = nil
             }
         } message: { profile in
-            Text(LocalizedMessage("remote.remove.confirm_detail", arguments: [remoteModelName(profile)]).text(using: localization))
+            Text(LocalizedMessage("remote.remove.confirm_detail", arguments: [remoteDisplayName(profile)]).text(using: localization))
+        }
+        .sheet(item: $remoteAliasEditingProfile) { profile in
+            RemoteAliasEditorSheet(
+                profile: profile,
+                defaultName: remoteModelName(profile)
+            ) { alias in
+                settings.updateRemoteProfileCustomName(profile.id, name: alias)
+            }
+            .environmentObject(localization)
         }
         .onAppear {
             model.refreshVoiceKeyCompatibilityWarning()

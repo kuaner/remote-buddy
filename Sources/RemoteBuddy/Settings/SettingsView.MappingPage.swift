@@ -416,7 +416,7 @@ extension SettingsView {
                     Text(localization.text("remote.device.select_placeholder")).tag(Optional<UUID>.none)
                 }
                 ForEach(profiles) { profile in
-                    Text(remoteModelName(profile)).tag(Optional(profile.id))
+                    Text(remoteDisplayName(profile)).tag(Optional(profile.id))
                 }
             }
             .pickerStyle(.menu)

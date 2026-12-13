@@ -1,13 +1,37 @@
 import Foundation
 
 enum RemoteDeviceNamePolicy {
-    /// nil 表示本次没有读到有效名称；空字符串表示出厂名称，调用方应清除旧缓存。
-    static func customName(
-        from rawName: String?,
-        model: RemoteModel
-    ) -> String? {
-        guard let name = observedSystemName(from: rawName) else { return nil }
-        return isFactoryName(name, model: model) ? "" : name
+    static let maximumAliasLength = 40
+
+    static func aliasCharacterCount(for raw: String) -> Int {
+        normalizedName(raw).count
+    }
+
+    static func normalizedAlias(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let normalized = normalizedName(raw)
+        guard !normalized.isEmpty else { return nil }
+        if normalized.count <= maximumAliasLength {
+            return normalized
+        }
+        let truncated = String(normalized.prefix(maximumAliasLength))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return truncated.isEmpty ? nil : truncated
+    }
+
+    static func preferredDisplayName(
+        for profile: RemoteDeviceProfile,
+        among profiles: [RemoteDeviceProfile],
+        baseModelName: String
+    ) -> String {
+        if let customName = normalizedAlias(profile.customName) {
+            return customName
+        }
+        return disambiguatedModelName(
+            for: profile,
+            among: profiles,
+            baseModelName: baseModelName
+        )
     }
 
     static func displayName(
