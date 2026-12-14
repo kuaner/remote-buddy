@@ -161,6 +161,25 @@ extension SettingsView {
         }
     }
 
+    static func prioritizingConnected(
+        _ profiles: [RemoteDeviceProfile],
+        connectedIDs: Set<UUID>
+    ) -> [RemoteDeviceProfile] {
+        profiles.filter { connectedIDs.contains($0.id) }
+            + profiles.filter { !connectedIDs.contains($0.id) }
+    }
+
+    var sortedRemoteProfiles: [RemoteDeviceProfile] {
+        Self.prioritizingConnected(
+            RemoteDeviceNamePolicy.sortedForCards(
+                settings.remoteDeviceProfiles,
+                modelName: remoteBaseModelName,
+                systemName: { model.systemDeviceName(for: $0) }
+            ),
+            connectedIDs: model.connectedRemoteProfileIDs
+        )
+    }
+
     func remoteBaseModelName(_ profile: RemoteDeviceProfile) -> String {
         localization.text(profile.displayNameFallbackKey)
     }

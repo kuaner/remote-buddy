@@ -29,8 +29,7 @@ extension SettingsView {
             }
         } content: {
             CompatibilityGlassContainer(spacing: 14) {
-                let profiles = RemoteDeviceNamePolicy.sortedForCards(settings.remoteDeviceProfiles,
-                    modelName: remoteBaseModelName, systemName: { model.systemDeviceName(for: $0) })
+                let profiles = sortedRemoteProfiles
                 VStack(spacing: 16) {
                     if let runtimeIssue = model.runtimePermissionIssue {
                         runtimePermissionIssuePanel(runtimeIssue)

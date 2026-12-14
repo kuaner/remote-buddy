@@ -403,11 +403,7 @@ extension SettingsView {
 
     private var mappingDevicePicker: some View {
         SettingsObservedPresentation(store: model.devicePresentation) {
-            let profiles = RemoteDeviceNamePolicy.sortedForCards(
-                settings.remoteDeviceProfiles,
-                modelName: remoteBaseModelName,
-                systemName: { model.systemDeviceName(for: $0) }
-            )
+            let profiles = sortedRemoteProfiles
             Picker(localization.text("remote.device.selector"), selection: Binding<UUID?>(
                 get: { settings.selectedRemoteProfileID },
                 set: { if let id = $0 { model.selectRemoteProfile(id) } }

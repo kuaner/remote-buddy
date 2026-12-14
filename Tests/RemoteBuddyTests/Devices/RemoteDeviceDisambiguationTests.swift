@@ -495,4 +495,54 @@ struct RemoteDeviceDisambiguationTests {
         model.selectDefaultMappingRemoteIfAvailable()
         #expect(settings.selectedRemoteProfileID == expectedDefaultID)
     }
+
+    @Test func prioritizingConnectedRemotesPinsActiveDevicesFirstWhilePreservingOrder() {
+        let xiaomi = RemoteDeviceProfile(
+            id: UUID(uuidString: "10000000-0000-0000-0000-000000000001")!,
+            model: .rc003,
+            lastObservedSystemName: "Xiaomi Remote",
+            mappings: Self.emptyMappings
+        )
+        let t1 = RemoteDeviceProfile(
+            id: UUID(uuidString: "20000000-0000-0000-0000-000000000002")!,
+            model: .t1Remote,
+            lastObservedSystemName: "T1-Remote",
+            mappings: Self.emptyMappings
+        )
+        let g9n9nFirst = RemoteDeviceProfile(
+            id: UUID(uuidString: "30000000-0000-0000-0000-000000000003")!,
+            model: .chromecastVoiceRemote,
+            lastObservedSystemName: "Chromecast Remote",
+            mappings: Self.emptyMappings
+        )
+        let g9n9nSecond = RemoteDeviceProfile(
+            id: UUID(uuidString: "40000000-0000-0000-0000-000000000004")!,
+            model: .chromecastVoiceRemote,
+            lastObservedSystemName: "Chromecast Remote",
+            mappings: Self.emptyMappings
+        )
+        let baseline = RemoteDeviceNamePolicy.sortedForCards(
+            [g9n9nSecond, t1, g9n9nFirst, xiaomi],
+            modelName: { $0.model.rawValue },
+            systemName: { $0.lastObservedSystemName }
+        )
+        func ordered(_ connectedIDs: Set<UUID>) -> [UUID] {
+            SettingsView.prioritizingConnected(baseline, connectedIDs: connectedIDs).map(\.id)
+        }
+
+        // Baseline (none connected): preserves family -> model -> system -> id order.
+        #expect(ordered([]) == [xiaomi.id, t1.id, g9n9nFirst.id, g9n9nSecond.id])
+
+        // A single connected remote at the end of the list is pinned to the top.
+        #expect(ordered([g9n9nSecond.id]) == [g9n9nSecond.id, xiaomi.id, t1.id, g9n9nFirst.id])
+
+        // Multiple connected remotes stay in their relative order ahead of disconnected ones.
+        #expect(ordered([g9n9nSecond.id, t1.id]) == [t1.id, g9n9nSecond.id, xiaomi.id, g9n9nFirst.id])
+
+        // When all remotes are connected, order matches the baseline order.
+        #expect(
+            ordered([xiaomi.id, t1.id, g9n9nFirst.id, g9n9nSecond.id])
+                == [xiaomi.id, t1.id, g9n9nFirst.id, g9n9nSecond.id]
+        )
+    }
 }
