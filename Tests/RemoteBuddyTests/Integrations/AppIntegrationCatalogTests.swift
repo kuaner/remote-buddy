@@ -79,6 +79,18 @@ struct AppIntegrationCatalogTests {
         #expect(AppIntegrationCatalog.definition(for: .hermes).focus.verifiedTextAreaLabels ==
             ["消息", "message", "message hermes", "给 hermes 发消息", "傳訊息給 hermes"])
         #expect(AppIntegrationCatalog.definition(for: .hermes).focus.verifiedOnly)
+        #expect(AppIntegrationCatalog.definition(for: .zCode).focus.verifiedTextAreaLabelPrefixes.contains("ask zcode anything"))
+        #expect(AppIntegrationCatalog.definition(for: .zCode).focus.verifiedTextAreaLabelPrefixes.contains("向 zcode 提问"))
+        #expect(AppIntegrationCatalog.definition(for: .zCode).focus.verifiedOnly)
+        let zCodeWindow = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let liveZCodeComposer = KeyboardInjector.AccessibilityTextCandidate(
+            role: "AXTextArea", identifier: "", title: "", description: "", help: "",
+            placeholder: "提出后续修改要求", context: "",
+            frame: CGRect(x: 300, y: 650, width: 600, height: 90), enabled: true
+        )
+        #expect(KeyboardInjector.integratedComposerScore(
+            liveZCodeComposer, integration: .zCode, windowFrame: zCodeWindow
+        ) == 400)
         #expect(AppIntegrationCatalog.normalizedLabel("Write your draft…") == "write your draft")
         #expect(AppIntegrationCatalog.containsHint(AppIntegrationCatalog.commonComposerHints, in: "Message input"))
         #expect(AppIntegrationCatalog.isExcludedComposerText("search field"))
@@ -149,6 +161,12 @@ struct AppIntegrationCatalogTests {
         #expect(workBuddy?.shortcut.modifierFlags == [.command])
         #expect(workBuddy?.shortcut.keyLabel == "D")
         #expect(workBuddy?.gestureMode == .toggle)
+
+        let zCode = AppIntegrationCatalog.definition(for: .zCode).defaultNativeVoice
+        #expect(zCode?.shortcut.keyCode == 2)
+        #expect(zCode?.shortcut.modifierFlags == [.command, .shift])
+        #expect(zCode?.shortcut.keyLabel == "D")
+        #expect(zCode?.gestureMode == .toggle)
     }
 
     @Test func defaultLaunchBundleIdentifiersUsesOnlyPrimaryBundleIdentifier() {

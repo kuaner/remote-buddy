@@ -430,6 +430,7 @@ struct CustomApplicationIntegrationTests {
             "Hermes",
             "Slack",
             "WorkBuddy",
+            "ZCode",
         ])
     }
 
