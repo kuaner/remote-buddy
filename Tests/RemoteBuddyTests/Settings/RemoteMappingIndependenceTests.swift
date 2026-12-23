@@ -281,7 +281,7 @@ struct RemoteMappingIndependenceTests {
         #expect(settings.buttonBindings[.back] == .customShortcut)
         #expect(settings.buttonShortcuts[.back] == shortcut)
         #expect(settings.buttonShortcutDeliveryModes[.back] == .hidCompatible)
-        #expect(settings.configuredAction(for: .ok, trigger: .longPress, applicationScope: .disabled).action == .escape)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress).action == .escape)
         #expect(settings.applicationButtonProfiles[appBundleID]?.action(for: .ok, trigger: .singleClick) == nil)
         #expect(settings.applicationButtonProfiles[appBundleID]?.action(for: .ok, trigger: .doubleClick)?.action == .returnKey)
 

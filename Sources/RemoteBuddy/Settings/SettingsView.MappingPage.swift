@@ -209,6 +209,9 @@ extension SettingsView {
                 .onChange(of: settings.selectedRemoteProfileID) { _, _ in
                     // 编辑器与适用应用作用域都属于上一只遥控器；切换设备后重回默认作用域。
                     mappingApplicationBundleID = nil
+                    pendingRemoveApplicationBundleID = nil
+                    pendingMappingCopy = nil
+                    mappingCopyFeedback = nil
                     mappingEditingTarget = nil
                     shortcutCaptureTarget = nil
                     mappingActionFilter = .basicKeys
