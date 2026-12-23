@@ -242,11 +242,60 @@ struct RemoteMappingIndependenceTests {
         #expect(homeNotes.action(for: .ok, trigger: .doubleClick)?.action == .returnKey)
     }
 
+    @Test func copyingBaseMappingsToSelectedRemoteUpdatesLiveBindings() throws {
+        let values = EphemeralUserDefaults()
+        let settings = AppSettings(defaults: values)
+        let officeID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+        let homeID = settings.registerBluetoothRemote(identifier: UUID(), model: .rc003)
+
+        let shortcut = CustomKeyboardShortcut(keyCode: 40, modifierFlags: .command, keyLabel: "K")
+        settings.selectRemoteProfile(officeID)
+        settings.setBaseBinding(.init(action: .commandCopy, shortcut: nil), for: .ok, trigger: .singleClick, profileID: officeID)
+        settings.setBaseBinding(
+            .init(action: .customShortcut, shortcut: shortcut, shortcutDeliveryMode: .hidCompatible),
+            for: .back,
+            trigger: .singleClick,
+            profileID: officeID
+        )
+        settings.setBaseBinding(.init(action: .escape, shortcut: nil), for: .ok, trigger: .longPress, profileID: officeID)
+
+        // Select the target remote so copyBaseButtonMappings exercises the live selected-profile branch.
+        settings.selectRemoteProfile(homeID)
+        let appBundleID = "com.example.notes"
+        settings.addApplicationButtonProfile(bundleID: appBundleID, name: "Notes")
+        settings.setApplicationScopedAction(.init(action: .commandCopy, shortcut: nil), bundleID: appBundleID, button: .ok, trigger: .singleClick)
+        settings.setApplicationScopedAction(.init(action: .returnKey, shortcut: nil), bundleID: appBundleID, button: .ok, trigger: .doubleClick)
+
+        #expect(settings.copyBaseButtonMappings(from: officeID, to: homeID))
+
+        // Live @Published bindings on the selected remote update immediately.
+        #expect(settings.buttonBindings[.ok] == .commandCopy)
+        #expect(settings.buttonBindings[.back] == .customShortcut)
+        #expect(settings.buttonShortcuts[.back] == shortcut)
+        #expect(settings.buttonShortcutDeliveryModes[.back] == .hidCompatible)
+        #expect(settings.configuredAction(for: .ok, trigger: .longPress, applicationScope: .disabled).action == .escape)
+        #expect(settings.applicationButtonProfiles[appBundleID]?.action(for: .ok, trigger: .singleClick) == nil)
+        #expect(settings.applicationButtonProfiles[appBundleID]?.action(for: .ok, trigger: .doubleClick)?.action == .returnKey)
+
+        // Changes also persist across reload.
+        let reloaded = AppSettings(defaults: values)
+        #expect(reloaded.configuredAction(for: .ok, trigger: .singleClick, profileID: homeID, applicationScope: .disabled).action == .commandCopy)
+        #expect(reloaded.configuredAction(for: .back, trigger: .singleClick, profileID: homeID, applicationScope: .disabled).shortcut == shortcut)
+        #expect(reloaded.configuredAction(for: .ok, trigger: .longPress, profileID: homeID, applicationScope: .disabled).action == .escape)
+    }
+
     @Test func copyMappingLocalizationKeysResolveInBothLanguages() {
         let defaults = EphemeralUserDefaults()
         let localization = LocalizationStore(settings: AppSettings(defaults: defaults))
         let keys = [
             "button_mapping.copy.action",
+            "button_mapping.copy.confirm.action",
+            "button_mapping.copy.confirm.default_title",
+            "button_mapping.copy.confirm.default_message",
+            "button_mapping.copy.confirm.app_title",
+            "button_mapping.copy.confirm.app_message",
+            "button_mapping.copy.success.default",
+            "button_mapping.copy.success.app",
         ]
         for key in keys {
             localization.select(.english)

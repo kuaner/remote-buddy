@@ -2,6 +2,19 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct PendingMappingCopy: Equatable {
+    let sourceProfileID: UUID
+    let targetProfileID: UUID
+    let targetDisplayName: String
+    let applicationBundleID: String?
+    let applicationDisplayName: String?
+}
+
+struct MappingCopyFeedback: Equatable {
+    let id = UUID()
+    let message: String
+}
+
 /// Chooses which application scope the Mapping page edits for the selected remote:
 /// either the remote's own default mapping, or overrides for one desktop application.
 extension SettingsView {
@@ -77,19 +90,21 @@ extension SettingsView {
                     if !copyTargets.isEmpty, let sourceID = settings.selectedRemoteProfileID {
                         Menu {
                             ForEach(copyTargets) { target in
-                                Button(remoteDisplayName(target)) {
-                                    if let bundleID {
-                                        _ = settings.copyApplicationButtonProfile(
-                                            bundleID: bundleID,
-                                            from: sourceID,
-                                            to: target.id
-                                        )
-                                    } else {
-                                        _ = settings.copyBaseButtonMappings(
-                                            from: sourceID,
-                                            to: target.id
+                                let targetName = remoteDisplayName(target)
+                                Button(targetName) {
+                                    let appName = bundleID.map { id in
+                                        ApplicationButtonProfiles.displayName(
+                                            bundleID: id,
+                                            profile: settings.applicationButtonProfiles[id]
                                         )
                                     }
+                                    pendingMappingCopy = PendingMappingCopy(
+                                        sourceProfileID: sourceID,
+                                        targetProfileID: target.id,
+                                        targetDisplayName: targetName,
+                                        applicationBundleID: bundleID,
+                                        applicationDisplayName: appName
+                                    )
                                 }
                             }
                         } label: {
@@ -128,6 +143,48 @@ extension SettingsView {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
+                if let feedback = mappingCopyFeedback {
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                        Text(feedback.message)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityIdentifier("mapping.copy-feedback")
+                }
+            }
+            .confirmationDialog(
+                mappingCopyConfirmTitle,
+                isPresented: Binding(
+                    get: { pendingMappingCopy != nil },
+                    set: { if !$0 { pendingMappingCopy = nil } }
+                )
+            ) {
+                Button(localization.text("button_mapping.copy.confirm.action"), role: .destructive) {
+                    if let pending = pendingMappingCopy {
+                        executePendingMappingCopy(pending)
+                    }
+                    pendingMappingCopy = nil
+                }
+                Button(localization.text("common.action.cancel"), role: .cancel) {
+                    pendingMappingCopy = nil
+                }
+            } message: {
+                if let pending = pendingMappingCopy {
+                    Text(mappingCopyConfirmMessage(for: pending))
+                }
+            }
+        }
+        .task(id: mappingCopyFeedback?.id) {
+            guard let feedbackID = mappingCopyFeedback?.id else { return }
+            do { try await Task.sleep(for: .seconds(4)) }
+            catch { return }
+            if mappingCopyFeedback?.id == feedbackID {
+                mappingCopyFeedback = nil
             }
         }
         .confirmationDialog(
@@ -160,11 +217,68 @@ extension SettingsView {
         }
     }
 
+    private var mappingCopyConfirmTitle: String {
+        guard let pending = pendingMappingCopy else { return "" }
+        if let appName = pending.applicationDisplayName {
+            return LocalizedMessage(
+                "button_mapping.copy.confirm.app_title",
+                arguments: [appName, pending.targetDisplayName]
+            ).text(using: localization)
+        }
+        return LocalizedMessage(
+            "button_mapping.copy.confirm.default_title",
+            arguments: [pending.targetDisplayName]
+        ).text(using: localization)
+    }
+
+    private func mappingCopyConfirmMessage(for pending: PendingMappingCopy) -> String {
+        if let appName = pending.applicationDisplayName {
+            return LocalizedMessage(
+                "button_mapping.copy.confirm.app_message",
+                arguments: [appName, pending.targetDisplayName]
+            ).text(using: localization)
+        }
+        return LocalizedMessage(
+            "button_mapping.copy.confirm.default_message",
+            arguments: [pending.targetDisplayName]
+        ).text(using: localization)
+    }
+
+    private func executePendingMappingCopy(_ pending: PendingMappingCopy) {
+        let copied: Bool
+        let message: String
+        if let bundleID = pending.applicationBundleID,
+           let appName = pending.applicationDisplayName {
+            copied = settings.copyApplicationButtonProfile(
+                bundleID: bundleID,
+                from: pending.sourceProfileID,
+                to: pending.targetProfileID
+            )
+            message = LocalizedMessage(
+                "button_mapping.copy.success.app",
+                arguments: [appName, pending.targetDisplayName]
+            ).text(using: localization)
+        } else {
+            copied = settings.copyBaseButtonMappings(
+                from: pending.sourceProfileID,
+                to: pending.targetProfileID
+            )
+            message = LocalizedMessage(
+                "button_mapping.copy.success.default",
+                arguments: [pending.targetDisplayName]
+            ).text(using: localization)
+        }
+        if copied {
+            mappingCopyFeedback = MappingCopyFeedback(message: message)
+        }
+    }
+
     func selectMappingApplication(_ bundleID: String?) {
         mappingApplicationBundleID = bundleID
         mappingEditingTarget = nil
         shortcutCaptureTarget = nil
         mappingActionFilter = .basicKeys
+        mappingCopyFeedback = nil
     }
 
     private func chooseApplicationForMapping() {
