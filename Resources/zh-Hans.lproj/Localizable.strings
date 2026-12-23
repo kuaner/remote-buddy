@@ -1392,6 +1392,7 @@
 "button_mapping.app_scope.remove_confirm.title" = "确认移除此应用的专属按键？";
 "button_mapping.app_scope.remove_confirm.message" = "将移除「%@」的专属按键配置，该应用会恢复沿用此遥控器的默认按键映射。";
 "button_mapping.app_scope.editing_hint" = "正在配置此遥控器在「%@」中的专属按键（仅该应用在前台时生效）。未修改的手势仍沿用默认设置；点击「恢复此项默认」可恢复默认。";
+"button_mapping.copy.action" = "复制到…";
 
 // 检测新遥控器向导
 "settings.new_remote_probe.title" = "检测新遥控器";

@@ -1390,6 +1390,7 @@
 "button_mapping.app_scope.remove_confirm.title" = "Remove Custom Buttons for This App?";
 "button_mapping.app_scope.remove_confirm.message" = "Custom button overrides for “%@” will be removed, and it will use this remote’s default mappings.";
 "button_mapping.app_scope.editing_hint" = "Customizing buttons for %@ (active only while it is in front). Unchanged triggers use the remote’s defaults; click “Restore This Trigger” to revert one.";
+"button_mapping.copy.action" = "Copy to…";
 
 // Detect New Remote Wizard
 "settings.new_remote_probe.title" = "Detect New Remote";

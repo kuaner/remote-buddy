@@ -5,9 +5,17 @@ import UniformTypeIdentifiers
 /// Chooses which application scope the Mapping page edits for the selected remote:
 /// either the remote's own default mapping, or overrides for one desktop application.
 extension SettingsView {
+    private var sameModelCopyTargets: [RemoteDeviceProfile] {
+        guard let current = settings.selectedRemoteProfile else { return [] }
+        return sortedRemoteProfiles.filter {
+            $0.id != current.id && $0.model == current.model
+        }
+    }
+
     var mappingApplicationScopeBar: some View {
         let profiles = settings.sortedApplicationButtonProfiles
         let bundleID = editingApplicationBundleID
+        let copyTargets = sameModelCopyTargets
         let runningApps = ApplicationButtonProfiles.runningApplications(
             excluding: Set(settings.applicationButtonProfiles.keys)
         )
@@ -65,6 +73,31 @@ extension SettingsView {
                     .accessibilityIdentifier("mapping.app-scope.add")
 
                     Spacer(minLength: 8)
+
+                    if !copyTargets.isEmpty, let sourceID = settings.selectedRemoteProfileID {
+                        Menu {
+                            ForEach(copyTargets) { target in
+                                Button(remoteDisplayName(target)) {
+                                    if let bundleID {
+                                        _ = settings.copyApplicationButtonProfile(
+                                            bundleID: bundleID,
+                                            from: sourceID,
+                                            to: target.id
+                                        )
+                                    } else {
+                                        _ = settings.copyBaseButtonMappings(
+                                            from: sourceID,
+                                            to: target.id
+                                        )
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label(localization.text("button_mapping.copy.action"), systemImage: "doc.on.doc")
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .accessibilityIdentifier("mapping.copy-to-remote")
+                    }
 
                     if let bundleID {
                         Button(role: .destructive) {
