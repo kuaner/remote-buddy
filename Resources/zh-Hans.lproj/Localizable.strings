@@ -1400,6 +1400,7 @@
 "button_mapping.copy.confirm.app_message" = "将覆盖「%2$@」上「%1$@」的专属按键配置。";
 "button_mapping.copy.success.default" = "已将默认按键复制到「%@」。";
 "button_mapping.copy.success.app" = "已将「%1$@」按键复制到「%2$@」。";
+"button_mapping.copy.failure" = "无法将按键配置复制到「%@」。";
 
 // 检测新遥控器向导
 "settings.new_remote_probe.title" = "检测新遥控器";

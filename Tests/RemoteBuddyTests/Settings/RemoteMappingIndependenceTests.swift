@@ -174,7 +174,12 @@ struct RemoteMappingIndependenceTests {
         settings.setApplicationScopedAction(.init(action: .commandSave, shortcut: nil), bundleID: untouchedBundleID, button: .ok, trigger: .singleClick)
         settings.setBaseBinding(.init(action: .space, shortcut: nil), for: .ok, trigger: .singleClick, profileID: homeID)
 
-        // Reject invalid copies: different model, same remote, missing app, missing profile.
+        // Reject invalid copies: different model, same remote, unknown model, missing app, missing profile.
+        let unknownA = settings.registerBluetoothRemote(identifier: UUID(), model: .unknown)
+        let unknownB = settings.registerBluetoothRemote(identifier: UUID(), model: .unknown)
+        settings.selectRemoteProfile(unknownA)
+        settings.addApplicationButtonProfile(bundleID: appBundleID, name: "Editor")
+        #expect(!settings.copyApplicationButtonProfile(bundleID: appBundleID, from: unknownA, to: unknownB))
         #expect(!settings.copyApplicationButtonProfile(bundleID: appBundleID, from: officeID, to: otherModelID))
         #expect(!settings.copyApplicationButtonProfile(bundleID: appBundleID, from: officeID, to: officeID))
         #expect(!settings.copyApplicationButtonProfile(bundleID: "com.example.missing", from: officeID, to: homeID))
@@ -222,7 +227,10 @@ struct RemoteMappingIndependenceTests {
         // Differs from office's new base binding -> should be preserved.
         settings.setApplicationScopedAction(.init(action: .returnKey, shortcut: nil), bundleID: appBundleID, button: .ok, trigger: .doubleClick)
 
-        // Reject different-model or self copy.
+        // Reject different-model, unknown-model, or self copy.
+        let unknownA = settings.registerBluetoothRemote(identifier: UUID(), model: .unknown)
+        let unknownB = settings.registerBluetoothRemote(identifier: UUID(), model: .unknown)
+        #expect(!settings.copyBaseButtonMappings(from: unknownA, to: unknownB))
         #expect(!settings.copyBaseButtonMappings(from: officeID, to: otherModelID))
         #expect(!settings.copyBaseButtonMappings(from: officeID, to: officeID))
 
@@ -296,6 +304,7 @@ struct RemoteMappingIndependenceTests {
             "button_mapping.copy.confirm.app_message",
             "button_mapping.copy.success.default",
             "button_mapping.copy.success.app",
+            "button_mapping.copy.failure",
         ]
         for key in keys {
             localization.select(.english)

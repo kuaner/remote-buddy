@@ -13,13 +13,14 @@ struct PendingMappingCopy: Equatable {
 struct MappingCopyFeedback: Equatable {
     let id = UUID()
     let message: String
+    var isError: Bool = false
 }
 
 /// Chooses which application scope the Mapping page edits for the selected remote:
 /// either the remote's own default mapping, or overrides for one desktop application.
 extension SettingsView {
     private var sameModelCopyTargets: [RemoteDeviceProfile] {
-        guard let current = settings.selectedRemoteProfile else { return [] }
+        guard let current = settings.selectedRemoteProfile, current.model != .unknown else { return [] }
         return sortedRemoteProfiles.filter {
             $0.id != current.id && $0.model == current.model
         }
@@ -146,8 +147,8 @@ extension SettingsView {
 
                 if let feedback = mappingCopyFeedback {
                     HStack(spacing: 6) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                        Image(systemName: feedback.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            .foregroundStyle(feedback.isError ? .orange : .green)
                         Text(feedback.message)
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
@@ -270,6 +271,19 @@ extension SettingsView {
         }
         if copied {
             mappingCopyFeedback = MappingCopyFeedback(message: message)
+        } else {
+            let scope = pending.applicationBundleID.map { "application bundle=\($0)" } ?? "default"
+            AppLogger.shared.write(
+                "SETTINGS MAPPING copy failed scope=\(scope) " +
+                    "from=\(pending.sourceProfileID) to=\(pending.targetProfileID)"
+            )
+            mappingCopyFeedback = MappingCopyFeedback(
+                message: LocalizedMessage(
+                    "button_mapping.copy.failure",
+                    arguments: [pending.targetDisplayName]
+                ).text(using: localization),
+                isError: true
+            )
         }
     }
 

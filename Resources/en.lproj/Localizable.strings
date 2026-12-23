@@ -1398,6 +1398,7 @@
 "button_mapping.copy.confirm.app_message" = "This will overwrite the custom button mappings for “%1$@” on “%2$@”.";
 "button_mapping.copy.success.default" = "Copied default mappings to “%@”.";
 "button_mapping.copy.success.app" = "Copied “%1$@” mappings to “%2$@”.";
+"button_mapping.copy.failure" = "Couldn’t copy mappings to “%@”.";
 
 // Detect New Remote Wizard
 "settings.new_remote_probe.title" = "Detect New Remote";

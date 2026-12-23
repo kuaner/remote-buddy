@@ -250,10 +250,13 @@ extension AppSettings {
     private func pruneApplicationOverrides(
         buttons: [RemoteButton],
         triggers: [ButtonTrigger],
-        profileID: UUID?
+        profileID: UUID?,
+        bundleIDs: Set<String>? = nil
     ) {
         var profiles = applicationButtonProfiles(for: profileID)
         guard !profiles.isEmpty else { return }
+
+        let targetBundleIDs = bundleIDs.map { Array($0) } ?? Array(profiles.keys)
 
         // Prune `.singleClick` before `.longPress` so `.longPress` inheritance observes cleared `.singleClick` state.
         let orderedTriggers = triggers.sorted { left, right in
@@ -261,7 +264,7 @@ extension AppSettings {
         }
         var didChange = false
         for trigger in orderedTriggers {
-            for bundleID in Array(profiles.keys) {
+            for bundleID in targetBundleIDs {
                 guard var profile = profiles[bundleID] else { continue }
                 var profileChanged = false
                 for button in buttons {
@@ -380,6 +383,7 @@ extension AppSettings {
         guard sourceProfileID != targetProfileID,
               let source = remoteDeviceProfiles.first(where: { $0.id == sourceProfileID }),
               let target = remoteDeviceProfiles.first(where: { $0.id == targetProfileID }),
+              source.model != .unknown,
               source.model == target.model,
               let sourceProfile = applicationButtonProfiles(for: sourceProfileID)[bundleID]
         else { return false }
@@ -391,7 +395,8 @@ extension AppSettings {
             pruneApplicationOverrides(
                 buttons: RemoteButton.allCases,
                 triggers: [.singleClick, .doubleClick, .longPress],
-                profileID: targetProfileID
+                profileID: targetProfileID,
+                bundleIDs: [bundleID]
             )
         }
         AppLogger.shared.write(
@@ -412,6 +417,7 @@ extension AppSettings {
         guard sourceProfileID != targetProfileID,
               let sourceIndex = remoteDeviceProfiles.firstIndex(where: { $0.id == sourceProfileID }),
               let targetIndex = remoteDeviceProfiles.firstIndex(where: { $0.id == targetProfileID }),
+              remoteDeviceProfiles[sourceIndex].model != .unknown,
               remoteDeviceProfiles[sourceIndex].model == remoteDeviceProfiles[targetIndex].model
         else { return false }
 
